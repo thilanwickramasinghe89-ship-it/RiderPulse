@@ -34,6 +34,16 @@ jobs:
             echo "No KEYSTORE_BASE64 secret. The APK will be signed with a debug key (fine for testing, not for updates)."
           fi
 
+      - name: Restore Firebase config from secrets (optional)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GSJ" ]; then
+            echo "$GSJ" > app/google-services.json
+          else
+            echo "No GOOGLE_SERVICES_JSON secret. Accounts stay switched off in this build."
+          fi
+
       - name: Build release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -54,7 +55,8 @@ fun AppRoot() {
         Tab("today", "Today", Icons.Filled.Home),
         Tab("waybills", "Waybills", Icons.Filled.Folder),
         Tab("fuel", "Fuel", Icons.Filled.LocalGasStation),
-        Tab("earnings", "Earnings", Icons.Filled.AccountBalanceWallet)
+        Tab("earnings", "Earnings", Icons.Filled.AccountBalanceWallet),
+        Tab("profile", "Profile", Icons.Filled.Person)
     )
     val showBar = tabs.any { it.route == route }
     val showAd = route == "today" || route == "earnings"
@@ -100,6 +102,7 @@ fun AppRoot() {
             composable("waybills") { WaybillsScreen(vm) }
             composable("fuel") { FuelScreen(vm) }
             composable("earnings") { EarningsScreen(vm) }
+            composable("profile") { ProfileScreen() }
         }
     }
 }

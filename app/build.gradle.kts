@@ -5,6 +5,11 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Accounts (Firebase) switch on only when google-services.json is present in this folder
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "lk.riderpulse.app"
     compileSdk = 35
@@ -71,6 +76,10 @@ dependencies {
 
     // Reads the printed waybill label on the phone, no internet needed
     implementation("com.google.mlkit:text-recognition:16.0.1")
+
+    // Optional accounts (needs google-services.json, see README)
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
 
     // Ads (test ids for now, see AdIds.kt)
     implementation("com.google.android.gms:play-services-ads:23.6.0")
