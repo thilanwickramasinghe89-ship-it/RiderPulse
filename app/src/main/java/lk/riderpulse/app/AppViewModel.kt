@@ -1,0 +1,83 @@
+package lk.riderpulse.app
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.Locale
+
+object Dates {
+    fun today(): String = LocalDate.now().toString()
+}
+
+object Fmt {
+    fun rs(v: Long): String = "Rs " + String.format(Locale.US, "%,d", v)
+    fun rs2(v: Double): String = "Rs " + String.format(Locale.US, "%,.2f", v)
+    fun one(v: Double): String = String.format(Locale.US, "%.1f", v)
+}
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val dao = AppDb.get(app).dao()
+    private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    val parcels: StateFlow<List<Parcel>> =
+        dao.parcels().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val photos: StateFlow<List<WaybillPhoto>> =
+        dao.photos().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val fuel: StateFlow<List<FuelDay>> =
+        dao.fuel().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Fuel rules: 1 litre per 40 km, Rs 394 per litre (change in the Fuel screen)
+    val kmPerLitre = MutableStateFlow(prefs.getFloat("kmPerLitre", 40f))
+    val fuelPrice = MutableStateFlow(prefs.getFloat("fuelPrice", 394f))
+
+    fun setFuelRules(km: Float, price: Float) {
+        prefs.edit().putFloat("kmPerLitre", km).putFloat("fuelPrice", price).apply()
+        kmPerLitre.value = km
+        fuelPrice.value = price
+    }
+
+    fun orderExists(orderId: String): Boolean =
+        parcels.value.any { it.orderId.equals(orderId.trim(), ignoreCase = true) }
+
+    fun addParcel(p: Parcel, onDone: () -> Unit) {
+        viewModelScope.launch {
+            dao.insert(p)
+            onDone()
+        }
+    }
+
+    // Waybill photo goes into the folder of the new status (Delivered, Rescheduled or Returned)
+    fun mark(p: Parcel, status: String, note: String, photoPath: String?) {
+        viewModelScope.launch {
+            dao.update(p.copy(status = status, statusDate = Dates.today(), note = note))
+            if (photoPath != null) {
+                dao.insertPhoto(
+                    WaybillPhoto(
+                        parcelId = p.id,
+                        orderId = p.orderId,
+                        path = photoPath,
+                        status = status,
+                        takenAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun deleteParcel(p: Parcel) {
+        viewModelScope.launch { dao.delete(p) }
+    }
+
+    fun saveFuel(date: String, startKm: Int, endKm: Int?) {
+        viewModelScope.launch {
+            dao.upsertFuel(FuelDay(date, startKm, endKm, kmPerLitre.value, fuelPrice.value))
+        }
+    }
+}
