@@ -156,13 +156,18 @@ object Ocr {
 // Ported from the first RiderPulse app, which was tuned on real labels.
 object LabelParser {
     private val sellerPhones = listOf("0740388757", "0714722171", "0769208850")
-    private val phoneRe = Regex("""(?<!\d)0?7\d{8}(?!\d)""")
+    // Mobile (with or without the leading 0) and 10-digit landlines like 034 2209265
+    private val phoneRe = Regex("""(?<!\d)(?:0?7\d{8}|0[1-689]\d{8})(?!\d)""")
+    // Money: 1,750.00 / 1 750.00 / 1.750.00 / 1400 (OCR often turns the comma into a space or dot)
+    private const val AMT = """(\d{1,3}(?:,\d{3})+|\d{1,3}[ .]\d{3}(?=[.,]\d{2}\b)|\d+)(?:[.,]\d{1,2})?"""
+    private val amountRe = Regex(AMT)
+    private val bigAmountRe = Regex("""\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d{3,6}\.\d{2}""")
     private val sellerRe = Regex("""(?i)click\s*mart|imart|quick\s*start|imperial|express|solutions|\bpvt\b|\bltd\b|photoshop|javana|\bfrom\b""")
     private val codRe = Regex("""(?i)c[o0][dp]\s*-?\s*(\d{4,})""")
     private val orderRe = Regex("""(?i)order\s*(?:id|no\.?)\s*[:.\-#]*\s*(\d{4,})""")
-    private val grandRe = Regex("""(?i)grand\s*total\D{0,8}(\d[\d,]*(?:\.\d{1,2})?)""")
-    private val valueRe = Regex("""(?i)value[\s:\-]*(?:rs\.?\s*)?(\d[\d,]*(?:\.\d{1,2})?)""")
-    private val rsRe = Regex("""(?i)rs\.?\s*(\d[\d,]*(?:\.\d{1,2})?)""")
+    private val grandRe = Regex("""(?i)grand\s*total\D{0,8}($AMT)""")
+    private val valueRe = Regex("""(?i)value[\s:\-]*(?:rs\.?\s*)?($AMT)""")
+    private val rsRe = Regex("""(?i)rs\.?\s*($AMT)""")
     private val endRe = Regex("""(?i)^(delivery\s*branch|r?etails|billing|value\b|tracking|return\b|details|item\b|order\s*total|delivery\s*cost|grand|weight|from\s*:?\s*$|barcode)""")
     private val nameLineRe = Regex("""(?i)^name\s*:?$""")
     private val deliverToRe = Regex("""(?i)^deliver\s*to\s*:?$""")
@@ -182,6 +187,13 @@ object LabelParser {
     private val companyAddrRe = Regex("""(?i)(no\.?\s*36\s*,?\s*)?\bosis\s*(building|bldg)?\s*,?\s*(yakkala\s*(road|rd)\.?)?\s*,?\s*(gampaha)?""")
     private val companyTailRe = Regex("""(?i)^\s*(no\.?\s*36\s*,?\s*)?yakkala\s*(road|rd)\.?\s*,?\s*gampaha\s*\.?\s*$""")
     private val codKeyRe = Regex("""(?i)cod\s*-?\s*\d+""")
+
+    private fun money(raw: String): Long? {
+        val m = amountRe.find(raw) ?: return null
+        val whole = m.groupValues[1].replace(Regex("[^0-9]"), "")
+        val dec = m.value.substring(m.groupValues[1].length).replace(',', '.')
+        return "$whole$dec".toDoubleOrNull()?.let { Math.round(it) }
+    }
 
     private fun normPhone(m: String): String = if (m.length == 9) "0$m" else m
 
@@ -221,7 +233,12 @@ object LabelParser {
                 if (m != null) v = m.groupValues[1]
             }
         }
-        val value = v?.replace(",", "")?.toDoubleOrNull()?.let { Math.round(it) } ?: 0L
+        var value = v?.let { money(it) } ?: 0L
+        // A tiny value (like "1" from a quantity box) is almost surely a misread: look for a real amount
+        if (value in 1..49) {
+            val alt = bigAmountRe.find(t)?.value?.let { money(it) }
+            if (alt != null && alt >= 50) value = alt
+        }
 
         var first = ""
         var k = lines.indexOfFirst { nameLineRe.containsMatchIn(it) }
@@ -297,7 +314,9 @@ object LabelParser {
             found
         }
         val sender = findPhones(t).filter { it !in phones }
-        val receiver = phones.filter { it !in skipPhones && it !in sellerPhones }
+        // Learned sender phones only matter where sender and receiver blocks are mixed up.
+        // A number inside the DELIVER TO / Name block is the customer's.
+        val receiver = phones.filter { it !in sellerPhones && (k >= 0 && !fromSide || it !in skipPhones) }
 
         return ParsedLabel(
             orderId = cod,
