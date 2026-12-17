@@ -128,9 +128,9 @@ fun WaybillsScreen(vm: AppViewModel) {
         if (msg != null) Text(msg, color = Mute, fontSize = 12.sp)
         Button(
             onClick = {
-                val paths = vm.todayPhotoPaths()
+                val paths = vm.todayPhotoPaths(tab)
                 if (paths.isEmpty()) {
-                    message = "No photos from today yet."
+                    message = "No " + Status.label(tab) + " photos from today yet."
                 } else {
                     message = if (paths.size > 30) "WhatsApp takes 30 photos at a time, sending the first 30." else null
                     Files.shareWhatsApp(ctx, paths.take(30))
@@ -141,7 +141,7 @@ fun WaybillsScreen(vm: AppViewModel) {
                 .padding(top = 8.dp)
                 .height(52.dp),
             shape = RoundedCornerShape(12.dp)
-        ) { Text("Send today's photos on WhatsApp", fontWeight = FontWeight.Bold) }
+        ) { Text("Send today's " + Status.label(tab) + " photos on WhatsApp", fontWeight = FontWeight.Bold) }
         OutlinedButton(
             onClick = {
                 scope.launch {

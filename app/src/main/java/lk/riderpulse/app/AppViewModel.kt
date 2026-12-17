@@ -80,17 +80,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // Today's waybill photos plus the label photos of today's parcels, for the end-of-day WhatsApp send
-    fun todayPhotoPaths(): List<String> {
+    // Today's waybill photos of one folder (Delivered, Rescheduled or Returned), for the end-of-day WhatsApp send
+    fun todayPhotoPaths(status: String): List<String> {
         val today = Dates.today()
         val zone = java.time.ZoneId.systemDefault()
-        val status = photos.value
+        return photos.value
+            .filter { it.status == status }
             .filter { java.time.Instant.ofEpochMilli(it.takenAt).atZone(zone).toLocalDate().toString() == today }
             .map { it.path }
-        val labels = parcels.value
-            .filter { it.statusDate == today && it.labelPhoto.isNotBlank() }
-            .map { it.labelPhoto }
-        return (labels + status).distinct().filter { java.io.File(it).exists() }
+            .distinct()
+            .filter { java.io.File(it).exists() }
     }
 
     fun deleteParcel(p: Parcel) {
