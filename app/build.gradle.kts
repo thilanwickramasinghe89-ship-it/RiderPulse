@@ -76,6 +76,8 @@ dependencies {
 
     // Reads the printed waybill label on the phone, no internet needed
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Barcode scanner for the COD number printed under the barcode
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     // Optional accounts (needs google-services.json, see README)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

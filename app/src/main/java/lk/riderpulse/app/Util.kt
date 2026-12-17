@@ -131,8 +131,11 @@ data class ParsedLabel(
     val orderId: String = "",
     val customer: String = "",
     val phone: String = "",
+    val phone2: String = "",
     val address: String = "",
-    val cod: Long = 0L
+    val cod: Long = 0L,
+    // Phone numbers seen on the label that belong to the sender. They are remembered and ignored next time.
+    val senderPhones: List<String> = emptyList()
 )
 
 object Ocr {
@@ -149,64 +152,146 @@ object Ocr {
     }
 }
 
-// Picks the receiver's details out of the label text and ignores the sender / return-to block.
+// Reads the label text. Only the "DELIVER TO" / "Name" block is used, sender and seller details are ignored.
+// Ported from the first RiderPulse app, which was tuned on real labels.
 object LabelParser {
-    private val phoneRx = Regex("""(?:\+94|0)[\s-]?7\d[\s-]?\d{3}[\s-]?\d{4}""")
-    private val codRx = Regex("""(?i)(?:cod|cash\s*on\s*delivery|collect)[^0-9\n]{0,25}([0-9][0-9,]*(?:\.[0-9]+)?)""")
-    private val rsRx = Regex("""(?i)(?:rs\.?|lkr)\s*([0-9][0-9,]*(?:\.[0-9]+)?)""")
-    private val orderRx = Regex("""(?i)(?:order|waybill|awb|tracking|ref)[\s\w]{0,6}?[:#\-]\s*([A-Za-z0-9][A-Za-z0-9-]{5,})""")
-    private val longRx = Regex("""\b[A-Z]{0,4}[0-9]{7,}\b""")
+    private val sellerPhones = listOf("0740388757", "0714722171", "0769208850")
+    private val phoneRe = Regex("""(?<!\d)0?7\d{8}(?!\d)""")
+    private val sellerRe = Regex("""(?i)click\s*mart|imart|quick\s*start|imperial|express|solutions|\bpvt\b|\bltd\b|photoshop|javana|\bfrom\b""")
+    private val codRe = Regex("""(?i)c[o0][dp]\s*-?\s*(\d{4,})""")
+    private val orderRe = Regex("""(?i)order\s*(?:id|no\.?)\s*[:.\-#]*\s*(\d{4,})""")
+    private val grandRe = Regex("""(?i)grand\s*total\D{0,8}(\d[\d,]*(?:\.\d{1,2})?)""")
+    private val valueRe = Regex("""(?i)value[\s:\-]*(?:rs\.?\s*)?(\d[\d,]*(?:\.\d{1,2})?)""")
+    private val rsRe = Regex("""(?i)rs\.?\s*(\d[\d,]*(?:\.\d{1,2})?)""")
+    private val endRe = Regex("""(?i)^(delivery\s*branch|r?etails|billing|value\b|tracking|return\b|details|item\b|order\s*total|delivery\s*cost|grand|weight|from\s*:?\s*$|barcode)""")
+    private val nameLineRe = Regex("""(?i)^name\s*:?$""")
+    private val deliverToRe = Regex("""(?i)^deliver\s*to\s*:?$""")
+    private val toColonEndRe = Regex("""(?i)(^|\s)to\s*:\s*$""")
+    private val toColonRe = Regex("""(?i)^to\s*:\s*\S""")
+    private val toPrefixRe = Regex("""(?i)^to\s*:\s*""")
+    private val fromSideRe = Regex("""(?i)^from\s*:?\s*($|[^a-z])|\bfrom\s*:""")
+    private val labelWordsRe = Regex("""(?i)\b(tel|tp|contacts?|mobile|phone)\b\s*:?""")
+    private val totalsRe = Regex("""(?i)\b(delivery\s*cost|order\s*total|grand\s*total|discount|paid)\b.*$""")
+    private val nameAddrPrefixRe = Regex("""(?i)^\s*(name|address)\b\s*:?""")
+    private val sellerNamesRe = Regex("""(?i)\b(imart\s+solutions|click\s*mart|quick\s*start)\b""")
+    private val junkRe = Regex("""[^\p{L}\p{N}/\-\s.,#()]""")
+    private val spacesRe = Regex("""\s+""")
+    private val trimRe = Regex("""^[\s,.:;&-]+|[\s,.:;&-]+$""")
+    private val branchRe = Regex("""(?i)branch\s*:|branch$""")
+    private val codKeyRe = Regex("""(?i)cod\s*-?\s*\d+""")
 
-    private fun isReceiver(low: String): Boolean =
-        low.startsWith("to:") || low.startsWith("to ") || low.startsWith("consignee") ||
-            low.startsWith("receiver") || low.startsWith("deliver to") || low.startsWith("ship to")
+    private fun normPhone(m: String): String = if (m.length == 9) "0$m" else m
 
-    private fun isSender(low: String): Boolean =
-        low.startsWith("sender") || low.startsWith("from") || low.startsWith("return") ||
-            low.contains("return to") || low.startsWith("shipper") || low.startsWith("seller")
+    private fun findPhones(s: String): List<String> =
+        phoneRe.findAll(s).map { normPhone(it.value) }.distinct().toList()
 
-    fun parse(raw: String): ParsedLabel {
-        val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val kept = ArrayList<String>()
-        var skip = 0
-        for (line in lines) {
-            val low = line.lowercase()
-            if (isReceiver(low)) skip = 0
-            if (isSender(low)) {
-                skip = 4
-                continue
-            }
-            if (skip > 0) {
-                skip--
-                continue
-            }
-            kept.add(line)
+    private fun letters(s: String): Int = s.count { it.isLetter() }
+
+    // One record per COD number: "cod 1016385" and "COD-1016385" become the same "cod1016385"
+    fun normCod(v: String): String {
+        val s = v.trim()
+        val m = codKeyRe.find(s)?.value ?: s
+        return m.lowercase().replace(Regex("[^a-z0-9]"), "").take(30)
+    }
+
+    fun parse(txt: String, skipPhones: Set<String> = emptySet()): ParsedLabel {
+        val t = txt.replace('\u00a0', ' ').replace("\u200b", "").replace("\r", "")
+        val lines = t.split("\n").map { it.trim() }
+
+        var cod = ""
+        val c = codRe.find(t)
+        if (c != null) {
+            cod = "cod" + c.groupValues[1]
+        } else {
+            val m = orderRe.find(t)
+            if (m != null) cod = "ord" + m.groupValues[1]
         }
-        val text = kept.joinToString("\n")
 
-        val phone = phoneRx.find(text)?.value?.filter { it.isDigit() || it == '+' }.orEmpty()
-        val cod = (codRx.find(text) ?: rsRx.find(text))
-            ?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()?.toLong() ?: 0L
-        val orderId = orderRx.find(text)?.groupValues?.get(1) ?: longRx.find(text)?.value ?: ""
+        var v: String? = null
+        val g = grandRe.find(t)
+        if (g != null) {
+            v = g.groupValues[1]
+        } else {
+            for (m in valueRe.findAll(t)) v = m.groupValues[1]
+            if (v == null) {
+                val m = rsRe.find(t)
+                if (m != null) v = m.groupValues[1]
+            }
+        }
+        val value = v?.replace(",", "")?.toDoubleOrNull()?.let { Math.round(it) } ?: 0L
+
+        var first = ""
+        var k = lines.indexOfFirst { nameLineRe.containsMatchIn(it) }
+        if (k < 0) {
+            k = lines.indexOfFirst { deliverToRe.containsMatchIn(it) || toColonEndRe.containsMatchIn(it) }
+            if (k < 0) {
+                k = lines.indexOfFirst { toColonRe.containsMatchIn(it) }
+                if (k >= 0) first = lines[k].replace(toPrefixRe, "")
+            }
+        }
+        var e = lines.size
+        if (k >= 0) {
+            for (i in k + 1 until lines.size) {
+                if (endRe.containsMatchIn(lines[i])) {
+                    e = i
+                    break
+                }
+            }
+        }
+        val region: List<String> = if (k >= 0) {
+            (if (first.isNotEmpty()) listOf(first) else emptyList()) + lines.subList(k + 1, e)
+        } else {
+            emptyList()
+        }
+        val fromSide = k >= 0 && lines.subList(0, k + 1).any { fromSideRe.containsMatchIn(it) }
+
+        var phones: List<String> = emptyList()
+        val found = ArrayList<String>()
+        val keep = ArrayList<String>()
+        for (l in region) {
+            for (p in findPhones(l)) if (p !in found) found.add(p)
+            val x = l.replace(phoneRe, " ")
+                .replace(labelWordsRe, " ")
+                .replace(totalsRe, "")
+                .split("|")[0]
+                .replace(nameAddrPrefixRe, "")
+                .replace(sellerNamesRe, " ")
+                .replace(junkRe, " ")
+                .replace(spacesRe, " ")
+                .replace(trimRe, "")
+            if (letters(x) < 3 || sellerRe.containsMatchIn(x) || branchRe.containsMatchIn(x)) continue
+            keep.add(x)
+        }
 
         var name = ""
-        var start = 0
-        val ri = kept.indexOfFirst { isReceiver(it.lowercase()) }
-        if (ri >= 0) {
-            val rest = kept[ri].substringAfter(':', "").trim()
-            if (rest.isNotEmpty()) {
-                name = rest
-                start = ri + 1
-            } else if (ri + 1 < kept.size) {
-                name = kept[ri + 1]
-                start = ri + 2
-            }
+        var addr = ""
+        val nm = keep.indexOfFirst { line -> line.none { it.isDigit() } }
+        if (nm >= 0) {
+            name = keep[nm].take(40)
+            val ad = keep.filterIndexed { i, x -> i != nm && (i > nm || x.any { it.isDigit() }) }.take(3)
+            if (ad.isNotEmpty()) addr = ad.joinToString(", ").take(120)
+        } else if (keep.isNotEmpty()) {
+            addr = keep.take(3).joinToString(", ").take(120)
         }
-        val address = kept.drop(start)
-            .filter { !phoneRx.containsMatchIn(it) && !codRx.containsMatchIn(it) && !rsRx.containsMatchIn(it) && !orderRx.containsMatchIn(it) }
-            .take(3)
-            .joinToString(", ")
 
-        return ParsedLabel(orderId = orderId, customer = name, phone = phone, address = address, cod = cod)
+        phones = if (k < 0) {
+            findPhones(t)
+        } else if (fromSide && found.size > 1) {
+            found.takeLast(1)
+        } else {
+            found
+        }
+        val sender = findPhones(t).filter { it !in phones }
+        val receiver = phones.filter { it !in skipPhones && it !in sellerPhones }
+
+        return ParsedLabel(
+            orderId = cod,
+            customer = name,
+            phone = receiver.getOrNull(0) ?: "",
+            phone2 = receiver.getOrNull(1) ?: "",
+            address = addr,
+            cod = value,
+            senderPhones = sender
+        )
     }
 }

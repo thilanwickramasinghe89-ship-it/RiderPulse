@@ -43,6 +43,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         fuelPrice.value = price
     }
 
+    // Sender phone numbers seen on labels, ignored by the label reader next time
+    fun skipPhones(): Set<String> = prefs.getStringSet("skipPhones", emptySet()) ?: emptySet()
+
+    fun addSkipPhones(list: List<String>) {
+        if (list.isEmpty()) return
+        val merged = (skipPhones() + list).toList().takeLast(80).toSet()
+        prefs.edit().putStringSet("skipPhones", merged).apply()
+    }
+
     fun orderExists(orderId: String): Boolean =
         parcels.value.any { it.orderId.equals(orderId.trim(), ignoreCase = true) }
 

@@ -12,6 +12,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 object Status {
@@ -34,6 +36,7 @@ data class Parcel(
     val orderId: String,
     val customer: String,
     val phone: String,
+    val phone2: String = "",
     val address: String,
     val cod: Long,
     val status: String = Status.PENDING,
@@ -97,7 +100,7 @@ interface AppDao {
     suspend fun upsertFuel(f: FuelDay)
 }
 
-@Database(entities = [Parcel::class, WaybillPhoto::class, FuelDay::class], version = 1, exportSchema = false)
+@Database(entities = [Parcel::class, WaybillPhoto::class, FuelDay::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 
@@ -107,8 +110,15 @@ abstract class AppDb : RoomDatabase() {
 
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "riderpulse.db")
+                .addMigrations(MIGRATION_1_2)
                 .build()
                 .also { instance = it }
         }
+    }
+}
+
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE parcels ADD COLUMN phone2 TEXT NOT NULL DEFAULT ''")
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -106,6 +107,7 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                 Text(p.customer.ifBlank { "No name" }, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(p.address.ifBlank { "No address" }, fontSize = 14.sp, color = Mute)
                 if (p.phone.isNotBlank()) Text(p.phone, fontSize = 14.sp, color = Mute)
+                if (p.phone2.isNotBlank()) Text(p.phone2, fontSize = 14.sp, color = Mute)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -238,6 +240,7 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
     var orderId by rememberSaveable { mutableStateOf("") }
     var customer by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
+    var phone2 by rememberSaveable { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
     var cod by rememberSaveable { mutableStateOf("") }
     var scanPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -251,10 +254,12 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
             scope.launch {
                 busy = true
                 val text = Ocr.read(ctx, Files.uri(ctx, File(path)))
-                val r = LabelParser.parse(text)
+                val r = LabelParser.parse(text, vm.skipPhones())
+                vm.addSkipPhones(r.senderPhones)
                 if (r.orderId.isNotEmpty()) orderId = r.orderId
                 if (r.customer.isNotEmpty()) customer = r.customer
                 if (r.phone.isNotEmpty()) phone = r.phone
+                if (r.phone2.isNotEmpty()) phone2 = r.phone2
                 if (r.address.isNotEmpty()) address = r.address
                 if (r.cod > 0) cod = r.cod.toString()
                 scanned = true
@@ -286,6 +291,20 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
                 .height(56.dp),
             shape = RoundedCornerShape(12.dp)
         ) { Text("Scan label with camera", fontWeight = FontWeight.Bold) }
+        OutlinedButton(
+            onClick = {
+                GmsBarcodeScanning.getClient(ctx).startScan()
+                    .addOnSuccessListener { b ->
+                        val raw = b.rawValue.orEmpty()
+                        if (raw.isNotBlank()) orderId = LabelParser.normCod(raw)
+                    }
+            },
+            enabled = !busy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) { Text("Scan barcode (COD number)") }
         if (busy) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -294,38 +313,43 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
         if (scanned && !busy) {
             Text(
-                "Check each field below. The sender and return-to details are ignored, but labels differ, so fix anything that looks wrong.",
+                "Check each field below before saving. Fix anything that looks wrong.",
                 fontSize = 12.sp,
                 color = Mute
             )
         }
-        OutlinedTextField(orderId, { orderId = it }, Modifier.fillMaxWidth(), label = { Text("Order ID") }, singleLine = true)
+        OutlinedTextField(orderId, { orderId = it }, Modifier.fillMaxWidth(), label = { Text("COD number (e.g. cod1016385)") }, singleLine = true)
         OutlinedTextField(customer, { customer = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
         OutlinedTextField(
             phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("Phone") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
+        OutlinedTextField(
+            phone2, { phone2 = it }, Modifier.fillMaxWidth(), label = { Text("Second phone (optional)") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+        )
         OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Address") }, minLines = 2)
         OutlinedTextField(
             cod, { cod = it.filter { c -> c.isDigit() } }, Modifier.fillMaxWidth(),
-            label = { Text("COD amount (Rs), 0 if paid") }, singleLine = true,
+            label = { Text("Value to collect (Rs), 0 if paid") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
         val err = error
         if (err != null) Text(err, color = Danger, fontSize = 13.sp)
         Button(
             onClick = {
-                val id = orderId.trim()
+                val id = LabelParser.normCod(orderId)
                 if (id.isEmpty()) {
-                    error = "Enter the order ID."
+                    error = "Enter the COD number."
                 } else if (vm.orderExists(id)) {
-                    error = "This order ID is already saved."
+                    error = "This COD number is already saved."
                 } else {
                     vm.addParcel(
                         Parcel(
                             orderId = id,
                             customer = customer.trim(),
                             phone = phone.trim(),
+                            phone2 = phone2.trim(),
                             address = address.trim(),
                             cod = cod.toLongOrNull() ?: 0L,
                             statusDate = Dates.today()
