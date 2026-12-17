@@ -70,6 +70,7 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
     var pendingStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val st = pendingStatus
@@ -175,11 +176,21 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Danger)
             ) { Text("Returned") }
         }
+        if (p.labelPhoto.isNotBlank() && File(p.labelPhoto).exists()) {
+            SectionTitle("Label photo (scan proof)")
+            Thumb(
+                p.labelPhoto,
+                Modifier
+                    .size(140.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { viewing = p.labelPhoto }
+            )
+        }
         if (mine.isNotEmpty()) {
             SectionTitle("Waybill photos")
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 mine.forEach { ph ->
-                    Column(Modifier.clickable { Files.sharePhoto(ctx, ph.path) }) {
+                    Column(Modifier.clickable { viewing = ph.path }) {
                         Thumb(ph.path, Modifier.size(96.dp).clip(RoundedCornerShape(10.dp)))
                         Text(Status.label(ph.status), fontSize = 11.sp, color = Mute)
                     }
@@ -188,6 +199,9 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
         }
         TextButton(onClick = { confirmDelete = true }) { Text("Delete this parcel", color = Danger) }
     }
+
+    val view = viewing
+    if (view != null) PhotoViewer(view) { viewing = null }
 
     val asking = ask
     if (asking != null) {
@@ -250,6 +264,10 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val path = scanPath
+        if (!ok && path != null) {
+            File(path).delete()
+            scanPath = null
+        }
         if (ok && path != null) {
             scope.launch {
                 busy = true
@@ -281,6 +299,7 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
         Button(
             onClick = {
+                scanPath?.let { File(it).delete() }
                 val f = Files.newScan(ctx)
                 scanPath = f.absolutePath
                 camera.launch(Files.uri(ctx, f))
@@ -318,6 +337,11 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
                 color = Mute
             )
         }
+        val shot = scanPath
+        if (scanned && shot != null && File(shot).exists()) {
+            Text("Label photo is saved with this parcel as proof.", fontSize = 12.sp, color = Mute)
+            Thumb(shot, Modifier.size(120.dp).clip(RoundedCornerShape(10.dp)))
+        }
         OutlinedTextField(orderId, { orderId = it }, Modifier.fillMaxWidth(), label = { Text("COD number (e.g. cod1016385)") }, singleLine = true)
         OutlinedTextField(customer, { customer = it }, Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
         OutlinedTextField(
@@ -352,7 +376,8 @@ fun AddParcelScreen(vm: AppViewModel, onDone: () -> Unit) {
                             phone2 = phone2.trim(),
                             address = address.trim(),
                             cod = cod.toLongOrNull() ?: 0L,
-                            statusDate = Dates.today()
+                            statusDate = Dates.today(),
+                            labelPhoto = if (scanned && shot != null && File(shot).exists()) shot else ""
                         ),
                         onDone
                     )

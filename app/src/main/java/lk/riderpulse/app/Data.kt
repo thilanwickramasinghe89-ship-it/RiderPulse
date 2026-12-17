@@ -41,7 +41,9 @@ data class Parcel(
     val cod: Long,
     val status: String = Status.PENDING,
     val statusDate: String,
-    val note: String = ""
+    val note: String = "",
+    // Photo of the label taken when the parcel was scanned (kept as proof)
+    val labelPhoto: String = ""
 )
 
 @Entity(tableName = "photos")
@@ -100,7 +102,7 @@ interface AppDao {
     suspend fun upsertFuel(f: FuelDay)
 }
 
-@Database(entities = [Parcel::class, WaybillPhoto::class, FuelDay::class], version = 2, exportSchema = false)
+@Database(entities = [Parcel::class, WaybillPhoto::class, FuelDay::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 
@@ -110,7 +112,7 @@ abstract class AppDb : RoomDatabase() {
 
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "riderpulse.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }
@@ -120,5 +122,11 @@ abstract class AppDb : RoomDatabase() {
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE parcels ADD COLUMN phone2 TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE parcels ADD COLUMN labelPhoto TEXT NOT NULL DEFAULT ''")
     }
 }

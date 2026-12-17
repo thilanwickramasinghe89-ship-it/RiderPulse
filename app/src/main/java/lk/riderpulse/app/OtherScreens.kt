@@ -56,6 +56,7 @@ fun WaybillsScreen(vm: AppViewModel) {
     val photos by vm.photos.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Status.DELIVERED) }
     var message by remember { mutableStateOf<String?>(null) }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     val tabs = listOf(Status.DELIVERED, Status.RESCHEDULED, Status.RETURNED)
     val shown = photos.filter { it.status == tab }
 
@@ -110,7 +111,7 @@ fun WaybillsScreen(vm: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(shown, key = { it.id }) { ph ->
-                    Column(Modifier.clickable { Files.sharePhoto(ctx, ph.path) }) {
+                    Column(Modifier.clickable { viewing = ph.path }) {
                         Thumb(
                             ph.path,
                             Modifier
@@ -126,6 +127,22 @@ fun WaybillsScreen(vm: AppViewModel) {
         val msg = message
         if (msg != null) Text(msg, color = Mute, fontSize = 12.sp)
         Button(
+            onClick = {
+                val paths = vm.todayPhotoPaths()
+                if (paths.isEmpty()) {
+                    message = "No photos from today yet."
+                } else {
+                    message = if (paths.size > 30) "WhatsApp takes 30 photos at a time, sending the first 30." else null
+                    Files.shareWhatsApp(ctx, paths.take(30))
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .height(52.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) { Text("Send today's photos on WhatsApp", fontWeight = FontWeight.Bold) }
+        OutlinedButton(
             onClick = {
                 scope.launch {
                     val zip = withContext(Dispatchers.IO) { Files.backupZip(ctx) }
@@ -144,6 +161,8 @@ fun WaybillsScreen(vm: AppViewModel) {
             shape = RoundedCornerShape(12.dp)
         ) { Text("Back up all waybills as ZIP", fontWeight = FontWeight.Bold) }
     }
+    val view = viewing
+    if (view != null) PhotoViewer(view) { viewing = null }
 }
 
 @Composable

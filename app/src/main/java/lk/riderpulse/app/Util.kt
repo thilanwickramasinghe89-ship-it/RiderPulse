@@ -38,10 +38,40 @@ object Files {
         return File(dir, safe(orderId) + "_" + System.currentTimeMillis() + ".jpg")
     }
 
+    // Label photos taken when scanning a parcel. They stay on the phone as proof.
     fun newScan(ctx: Context): File {
-        val dir = File(ctx.cacheDir, "scans")
+        val dir = File(ctx.getExternalFilesDir(null), "labels")
         dir.mkdirs()
-        return File(dir, "scan_" + System.currentTimeMillis() + ".jpg")
+        return File(dir, "label_" + System.currentTimeMillis() + ".jpg")
+    }
+
+    // Send photos straight to WhatsApp (falls back to the share sheet if WhatsApp is not installed)
+    fun shareWhatsApp(ctx: Context, paths: List<String>) {
+        val uris = ArrayList<Uri>(paths.filter { File(it).exists() }.map { uri(ctx, File(it)) })
+        if (uris.isEmpty()) return
+        fun build(): Intent {
+            val i = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "image/jpeg"
+                    putExtra(Intent.EXTRA_STREAM, uris[0])
+                }
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "image/jpeg"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                }
+            }
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            return i
+        }
+        for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            try {
+                ctx.startActivity(build().setPackage(pkg))
+                return
+            } catch (e: ActivityNotFoundException) {
+            }
+        }
+        ctx.startActivity(Intent.createChooser(build(), "Share photos"))
     }
 
     fun uri(ctx: Context, f: File): Uri =

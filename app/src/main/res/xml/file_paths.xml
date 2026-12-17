@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-files-path name="waybills" path="waybills/" />
+    <external-files-path name="labels" path="labels/" />
     <cache-path name="cache" path="." />
 </paths>
