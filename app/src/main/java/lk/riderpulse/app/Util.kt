@@ -178,6 +178,9 @@ object LabelParser {
     private val spacesRe = Regex("""\s+""")
     private val trimRe = Regex("""^[\s,.:;&-]+|[\s,.:;&-]+$""")
     private val branchRe = Regex("""(?i)branch\s*:|branch$""")
+    // Company (sender) address printed on labels, never a customer address
+    private val companyAddrRe = Regex("""(?i)(no\.?\s*36\s*,?\s*)?\bosis\s*(building|bldg)?\s*,?\s*(yakkala\s*(road|rd)\.?)?\s*,?\s*(gampaha)?""")
+    private val companyTailRe = Regex("""(?i)^\s*(no\.?\s*36\s*,?\s*)?yakkala\s*(road|rd)\.?\s*,?\s*gampaha\s*\.?\s*$""")
     private val codKeyRe = Regex("""(?i)cod\s*-?\s*\d+""")
 
     private fun normPhone(m: String): String = if (m.length == 9) "0$m" else m
@@ -248,7 +251,13 @@ object LabelParser {
         var phones: List<String> = emptyList()
         val found = ArrayList<String>()
         val keep = ArrayList<String>()
+        var afterCompany = false
         for (l in region) {
+            if (afterCompany && companyTailRe.containsMatchIn(l)) {
+                afterCompany = false
+                continue
+            }
+            afterCompany = false
             for (p in findPhones(l)) if (p !in found) found.add(p)
             val x = l.replace(phoneRe, " ")
                 .replace(labelWordsRe, " ")
@@ -256,6 +265,12 @@ object LabelParser {
                 .split("|")[0]
                 .replace(nameAddrPrefixRe, "")
                 .replace(sellerNamesRe, " ")
+                .let { y ->
+                    if (companyAddrRe.containsMatchIn(y)) {
+                        afterCompany = true
+                        y.replace(companyAddrRe, " ")
+                    } else y
+                }
                 .replace(junkRe, " ")
                 .replace(spacesRe, " ")
                 .replace(trimRe, "")
