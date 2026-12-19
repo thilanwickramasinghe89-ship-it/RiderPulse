@@ -93,7 +93,7 @@ object Account {
     // Asks the server to email a new 6-digit code. Returns the masked address that got it.
     suspend fun sendCode(): Result<String> = try {
         val res = functions().getHttpsCallable("sendCode").call().await()
-        val data = res.data as? Map<*, *>
+        val data = res.getData() as? Map<*, *>
         if (data?.get("alreadyVerified") == true) {
             refresh()
             Result.success("")
