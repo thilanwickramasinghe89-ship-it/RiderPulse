@@ -41,7 +41,11 @@ fun TodayScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val today = Dates.today()
 
-    val open = parcels.filter { it.status == Status.PENDING || it.status == Status.RESCHEDULED }
+    // A parcel rescheduled today comes back on tomorrow's route, not today's
+    val open = parcels.filter {
+        it.status == Status.PENDING || (it.status == Status.RESCHEDULED && it.statusDate < today)
+    }
+    val rescheduledToday = parcels.count { it.status == Status.RESCHEDULED && it.statusDate >= today }
     val deliveredToday = parcels.filter { it.status == Status.DELIVERED && it.statusDate == today }
     val returnedToday = parcels.filter { it.status == Status.RETURNED && it.statusDate == today }
     val toCollect = open.sumOf { it.cod }
@@ -89,6 +93,15 @@ fun TodayScreen(vm: AppViewModel, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
                             Text(Fmt.rs(collected), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
+                }
+            }
+            if (rescheduledToday > 0) {
+                item {
+                    Text(
+                        "$rescheduledToday rescheduled today. They show here again tomorrow.",
+                        fontSize = 12.sp,
+                        color = Amber
+                    )
                 }
             }
             item {
@@ -148,7 +161,7 @@ fun ParcelRow(p: Parcel, onClick: () -> Unit) {
                 val sub = buildString {
                     append(p.orderId)
                     if (p.customer.isNotBlank()) append(" · ").append(p.customer)
-                    if (p.status == Status.RESCHEDULED) append(" · Rescheduled")
+                    if (p.status == Status.RESCHEDULED) append(" · Rescheduled ").append(Dates.short(p.statusDate))
                 }
                 Text(sub, fontSize = 12.sp, color = Mute, maxLines = 1)
             }

@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -21,6 +22,14 @@ object Status {
     const val DELIVERED = "DELIVERED"
     const val RESCHEDULED = "RESCHEDULED"
     const val RETURNED = "RETURNED"
+
+    // Words for the history timeline
+    fun eventLabel(s: String): String = when (s) {
+        DELIVERED -> "Delivered, cash collected"
+        RESCHEDULED -> "Rescheduled"
+        RETURNED -> "Returned"
+        else -> "Added to route"
+    }
 
     fun label(s: String): String = when (s) {
         DELIVERED -> "Delivered"
@@ -44,6 +53,20 @@ data class Parcel(
     val note: String = "",
     // Photo of the label taken when the parcel was scanned (kept as proof)
     val labelPhoto: String = ""
+)
+
+// One line in a parcel's story: added, rescheduled, delivered, returned...
+@Entity(tableName = "parcel_events", indices = [Index("parcelId")])
+data class ParcelEvent(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val parcelId: Long,
+    val orderId: String,
+    val status: String,
+    val date: String,
+    // Epoch millis, 0 for events rebuilt from older versions of the app
+    val at: Long,
+    val note: String = "",
+    val photo: String = ""
 )
 
 @Entity(tableName = "photos")
@@ -95,6 +118,15 @@ interface AppDao {
     @Insert
     suspend fun insertPhoto(p: WaybillPhoto)
 
+    @Query("SELECT * FROM parcel_events ORDER BY at ASC, id ASC")
+    fun events(): Flow<List<ParcelEvent>>
+
+    @Insert
+    suspend fun insertEvent(e: ParcelEvent)
+
+    @Query("DELETE FROM parcel_events WHERE parcelId = :parcelId")
+    suspend fun deleteEvents(parcelId: Long)
+
     @Query("SELECT * FROM fuel ORDER BY date DESC")
     fun fuel(): Flow<List<FuelDay>>
 
@@ -102,7 +134,7 @@ interface AppDao {
     suspend fun upsertFuel(f: FuelDay)
 }
 
-@Database(entities = [Parcel::class, WaybillPhoto::class, FuelDay::class], version = 3, exportSchema = false)
+@Database(entities = [Parcel::class, WaybillPhoto::class, FuelDay::class, ParcelEvent::class], version = 4, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 
@@ -112,7 +144,7 @@ abstract class AppDb : RoomDatabase() {
 
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "riderpulse.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
                 .also { instance = it }
         }
@@ -128,5 +160,23 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE parcels ADD COLUMN labelPhoto TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+// Parcel history: one starting line per existing parcel, built from what the old version knew
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS parcel_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "parcelId INTEGER NOT NULL, orderId TEXT NOT NULL, status TEXT NOT NULL, date TEXT NOT NULL, " +
+                "at INTEGER NOT NULL, note TEXT NOT NULL, photo TEXT NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_parcel_events_parcelId ON parcel_events (parcelId)")
+        db.execSQL(
+            "INSERT INTO parcel_events (parcelId, orderId, status, date, at, note, photo) " +
+                "SELECT id, orderId, status, statusDate, 0, " +
+                "CASE WHEN status = 'PENDING' THEN 'Added' ELSE note END, " +
+                "CASE WHEN status = 'PENDING' THEN labelPhoto ELSE '' END FROM parcels"
+        )
     }
 }

@@ -56,6 +56,7 @@ import java.io.File
 fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
     val parcels by vm.parcels.collectAsState()
     val photos by vm.photos.collectAsState()
+    val allEvents by vm.events.collectAsState()
     val p = parcels.firstOrNull { it.id == id }
     if (p == null) {
         Column(Modifier.padding(20.dp)) {
@@ -197,6 +198,9 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                 }
             }
         }
+        val story = allEvents.filter { it.parcelId == p.id }
+        SectionTitle("History")
+        Timeline(story) { viewing = it }
         TextButton(onClick = { confirmDelete = true }) { Text("Delete this parcel", color = Danger) }
     }
 

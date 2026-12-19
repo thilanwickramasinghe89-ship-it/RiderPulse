@@ -14,6 +14,16 @@ import java.util.Locale
 
 object Dates {
     fun today(): String = LocalDate.now().toString()
+
+    fun fromMillis(ms: Long): String =
+        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+    // "19 Dec"
+    fun short(d: String): String = try {
+        LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
+    } catch (e: Exception) {
+        d
+    }
 }
 
 object Fmt {
@@ -30,6 +40,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dao.parcels().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val photos: StateFlow<List<WaybillPhoto>> =
         dao.photos().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val events: StateFlow<List<ParcelEvent>> =
+        dao.events().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val fuel: StateFlow<List<FuelDay>> =
         dao.fuel().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -57,7 +69,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addParcel(p: Parcel, onDone: () -> Unit) {
         viewModelScope.launch {
-            dao.insert(p)
+            val id = dao.insert(p)
+            dao.insertEvent(
+                ParcelEvent(
+                    parcelId = id,
+                    orderId = p.orderId,
+                    status = Status.PENDING,
+                    date = Dates.today(),
+                    at = System.currentTimeMillis(),
+                    note = "Added",
+                    photo = p.labelPhoto
+                )
+            )
             onDone()
         }
     }
@@ -66,6 +89,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun mark(p: Parcel, status: String, note: String, photoPath: String?) {
         viewModelScope.launch {
             dao.update(p.copy(status = status, statusDate = Dates.today(), note = note))
+            dao.insertEvent(
+                ParcelEvent(
+                    parcelId = p.id,
+                    orderId = p.orderId,
+                    status = status,
+                    date = Dates.today(),
+                    at = System.currentTimeMillis(),
+                    note = note.trim(),
+                    photo = photoPath ?: ""
+                )
+            )
             if (photoPath != null) {
                 dao.insertPhoto(
                     WaybillPhoto(
@@ -80,20 +114,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // Today's waybill photos of one folder (Delivered, Rescheduled or Returned), for the end-of-day WhatsApp send
-    fun todayPhotoPaths(status: String): List<String> {
-        val today = Dates.today()
-        val zone = java.time.ZoneId.systemDefault()
+    // Waybill photos of one folder (Delivered, Rescheduled or Returned) taken on one day, for the WhatsApp send
+    fun photoPaths(status: String, day: String): List<String> {
         return photos.value
-            .filter { it.status == status }
-            .filter { java.time.Instant.ofEpochMilli(it.takenAt).atZone(zone).toLocalDate().toString() == today }
+            .filter { it.status == status && Dates.fromMillis(it.takenAt) == day }
             .map { it.path }
             .distinct()
             .filter { java.io.File(it).exists() }
     }
 
     fun deleteParcel(p: Parcel) {
-        viewModelScope.launch { dao.delete(p) }
+        viewModelScope.launch {
+            dao.delete(p)
+            dao.deleteEvents(p.id)
+        }
     }
 
     fun saveFuel(date: String, startKm: Int, endKm: Int?) {

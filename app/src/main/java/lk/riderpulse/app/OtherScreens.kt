@@ -16,9 +16,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,15 +63,35 @@ fun WaybillsScreen(vm: AppViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     val tabs = listOf(Status.DELIVERED, Status.RESCHEDULED, Status.RETURNED)
-    val shown = photos.filter { it.status == tab }
+    // Folders show one day at a time. Today first, older days with the arrows.
+    val today = Dates.today()
+    var day by rememberSaveable { mutableStateOf(today) }
+    val dayPhotos = photos.filter { Dates.fromMillis(it.takenAt) == day }
+    val shown = dayPhotos.filter { it.status == tab }
 
     Column(
         Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp)
     ) {
-        Text(Dates.today(), fontSize = 13.sp, color = Mute, modifier = Modifier.padding(top = 20.dp))
-        Text("Waybill folders", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Waybill folders", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { day = LocalDate.parse(day).minusDays(1).toString() }) {
+                Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous day")
+            }
+            Text(
+                (if (day == today) "Today · " else "") + Dates.short(day) + " " + day.take(4),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            IconButton(onClick = { day = LocalDate.parse(day).plusDays(1).toString() }, enabled = day < today) {
+                Icon(Icons.Filled.ChevronRight, contentDescription = "Next day")
+            }
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -85,7 +110,7 @@ fun WaybillsScreen(vm: AppViewModel) {
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            photos.count { it.status == s }.toString(),
+                            dayPhotos.count { it.status == s }.toString(),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) Color.White else c
@@ -97,7 +122,7 @@ fun WaybillsScreen(vm: AppViewModel) {
         }
         if (shown.isEmpty()) {
             Text(
-                "No waybill photos in this folder yet. They are saved here when you mark a parcel with a photo.",
+                "No waybill photos in this folder for this day. They are saved here when you mark a parcel with a photo.",
                 color = Mute,
                 modifier = Modifier
                     .weight(1f)
@@ -128,9 +153,9 @@ fun WaybillsScreen(vm: AppViewModel) {
         if (msg != null) Text(msg, color = Mute, fontSize = 12.sp)
         Button(
             onClick = {
-                val paths = vm.todayPhotoPaths(tab)
+                val paths = vm.photoPaths(tab, day)
                 if (paths.isEmpty()) {
-                    message = "No " + Status.label(tab) + " photos from today yet."
+                    message = "No " + Status.label(tab) + " photos for this day."
                 } else {
                     message = if (paths.size > 30) "WhatsApp takes 30 photos at a time, sending the first 30." else null
                     Files.shareWhatsApp(ctx, paths.take(30))
@@ -141,7 +166,10 @@ fun WaybillsScreen(vm: AppViewModel) {
                 .padding(top = 8.dp)
                 .height(52.dp),
             shape = RoundedCornerShape(12.dp)
-        ) { Text("Send today's " + Status.label(tab) + " photos on WhatsApp", fontWeight = FontWeight.Bold) }
+        ) { Text(
+            (if (day == today) "Send today's " else "Send " + Dates.short(day) + " ") + Status.label(tab) + " photos on WhatsApp",
+            fontWeight = FontWeight.Bold
+        ) }
         OutlinedButton(
             onClick = {
                 scope.launch {

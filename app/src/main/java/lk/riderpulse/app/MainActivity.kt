@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Settings
@@ -55,6 +56,7 @@ fun AppRoot() {
     val route = entry?.destination?.route
     val tabs = listOf(
         Tab("today", "Today", Icons.Filled.Home),
+        Tab("history", "History", Icons.Filled.History),
         Tab("waybills", "Waybills", Icons.Filled.Folder),
         Tab("fuel", "Fuel", Icons.Filled.LocalGasStation),
         Tab("earnings", "Earnings", Icons.Filled.AccountBalanceWallet),
@@ -100,6 +102,9 @@ fun AppRoot() {
                 arguments = listOf(navArgument("id") { type = NavType.LongType })
             ) { be ->
                 ParcelScreen(vm, be.arguments?.getLong("id") ?: 0L, onBack = { nav.popBackStack() })
+            }
+            composable("history") {
+                HistoryScreen(vm, onOpen = { id -> nav.navigate("parcel/" + id) })
             }
             composable("waybills") { WaybillsScreen(vm) }
             composable("fuel") { FuelScreen(vm) }
