@@ -1,6 +1,6 @@
 # RiderPulse privacy policy
 
-Last updated: 17 December 2026
+Last updated: 19 December 2026
 
 RiderPulse is a delivery tracker for riders. This page explains what the app does with your information.
 
@@ -20,9 +20,13 @@ The app uses your phone's camera app to take photos. Label text is read **on you
 
 The free version shows ads from Google AdMob. AdMob may collect your device's advertising ID and general usage data to show ads. See Google's policy: https://policies.google.com/privacy. You can reset or turn off ad personalisation in your phone's Google settings.
 
-## Optional account
+## Account
 
-If you create an account (email and password), the app uses Google Firebase Authentication to store your email and a password hash so you can sign in. You can use the app without an account.
+You sign in with an email address and a password. The app uses Google Firebase Authentication to store your email and a password hash.
+
+To confirm your email we send a 6-digit code. A Firebase Cloud Function creates the code, emails it to you, and keeps only a salted hash of it together with its expiry time. This temporary record is deleted when you enter the right code, and it expires after 10 minutes.
+
+You can delete your account at any time in **Settings, Delete account**. This removes your sign-in. Parcels and photos stored on your phone are not touched.
 
 ## What we do not do
 

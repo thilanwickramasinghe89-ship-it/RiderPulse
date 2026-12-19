@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -34,10 +34,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Account.init(this)
         MobileAds.initialize(this) {}
         setContent {
             RiderTheme {
-                AppRoot()
+                // Sign in comes first. The app opens only for a verified account.
+                AuthGate { AppRoot() }
             }
         }
     }
@@ -56,7 +58,7 @@ fun AppRoot() {
         Tab("waybills", "Waybills", Icons.Filled.Folder),
         Tab("fuel", "Fuel", Icons.Filled.LocalGasStation),
         Tab("earnings", "Earnings", Icons.Filled.AccountBalanceWallet),
-        Tab("profile", "Profile", Icons.Filled.Person)
+        Tab("settings", "Settings", Icons.Filled.Settings)
     )
     val showBar = tabs.any { it.route == route }
     val showAd = route == "today" || route == "earnings"
@@ -102,7 +104,7 @@ fun AppRoot() {
             composable("waybills") { WaybillsScreen(vm) }
             composable("fuel") { FuelScreen(vm) }
             composable("earnings") { EarningsScreen(vm) }
-            composable("profile") { ProfileScreen() }
+            composable("settings") { SettingsScreen(vm) }
         }
     }
 }

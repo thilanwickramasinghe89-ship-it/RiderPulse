@@ -1,0 +1,55 @@
+name: Deploy email-code functions
+
+# Deploys the Cloud Functions that send and check the 6-digit email code.
+# Needs three secrets: FIREBASE_SERVICE_ACCOUNT, SMTP_USER, SMTP_PASS (see SETUP-EMAIL-CODE.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - "firebase.json"
+      - ".github/workflows/functions.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          if [ -z "$SA_JSON" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ]; then
+            echo "Secrets FIREBASE_SERVICE_ACCOUNT, SMTP_USER and SMTP_PASS are not all set. Skipping the deploy."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
+        with:
+          node-version: 22
+
+      - name: Install
+        if: env.SKIP != '1'
+        run: npm install --prefix functions --no-audit --no-fund
+
+      - name: Write settings (never committed)
+        if: env.SKIP != '1'
+        run: |
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          PASS_CLEAN=$(printf '%s' "$SMTP_PASS" | tr -d ' ')
+          {
+            printf 'SMTP_USER="%s"\n' "$SMTP_USER"
+            printf 'SMTP_PASS="%s"\n' "$PASS_CLEAN"
+            printf 'MAIL_FROM="RiderPulse <%s>"\n' "$SMTP_USER"
+          } > functions/.env
+
+      - name: Deploy
+        if: env.SKIP != '1'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@14 deploy --only functions --project riderpulse-d35e8 --non-interactive
