@@ -82,8 +82,6 @@ dependencies {
     // Accounts (needs google-services.json, see README)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
-    // Calls the Cloud Functions that email and check the 6-digit code
-    implementation("com.google.firebase:firebase-functions")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // Ads (test ids for now, see AdIds.kt)

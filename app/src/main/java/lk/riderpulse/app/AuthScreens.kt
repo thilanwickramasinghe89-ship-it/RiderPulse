@@ -45,8 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -239,7 +239,7 @@ fun SignInScreen() {
         }
         if (create) {
             Text(
-                "We will email a 6-digit code to confirm your address.",
+                "We will email you a link to confirm your address.",
                 fontSize = 12.sp,
                 color = Mute,
                 textAlign = TextAlign.Center
@@ -266,42 +266,47 @@ fun SignInScreen() {
 
 @Composable
 fun VerifyScreen(email: String?) {
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var code by rememberSaveable { mutableStateOf("") }
-    var sentTo by rememberSaveable { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var cooldown by remember { mutableIntStateOf(0) }
+    var sent by rememberSaveable { mutableStateOf(false) }
 
     fun send() {
         if (busy) return
         busy = true
         error = null
         scope.launch {
-            val r = Account.sendCode()
+            val err = Account.sendVerificationEmail()
             busy = false
-            r.onSuccess { masked ->
-                if (masked.isNotEmpty()) {
-                    sentTo = masked
-                    info = "New code sent. It works for 10 minutes."
-                    cooldown = 60
-                }
-            }.onFailure { error = it.message }
+            if (err != null) {
+                error = err
+            } else {
+                sent = true
+                info = "Email sent. Check your inbox and spam folder."
+                cooldown = 60
+            }
         }
     }
 
-    fun verify(c: String) {
+    fun check() {
         if (busy) return
         busy = true
         error = null
         scope.launch {
-            val err = Account.verifyCode(c)
-            busy = false
-            if (err != null) {
-                error = err
-                code = ""
+            try {
+                Account.refresh()
+                if (!Account.state.value.verified) {
+                    error = "Not verified yet. Open the link in the email first, then tap here again."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Could not check. Check your internet and try again."
             }
+            busy = false
         }
     }
 
@@ -317,62 +322,62 @@ fun VerifyScreen(email: String?) {
             cooldown -= 1
         }
     }
+    // While this screen is open, notice by itself when the link was opened
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(4000)
+            try {
+                Account.refresh()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+            }
+        }
+    }
 
     AuthShell {
-        Text("Check your email", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        val who = sentTo ?: email ?: "your email"
+        Text("Confirm your email", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            if (sentTo != null) "We sent a 6-digit code to $who. Check your inbox and spam folder."
-            else "Enter the 6-digit code we emailed to $who, or send a new one.",
+            if (sent) "We sent a link to ${email ?: "your email"}. Open the email, tap the link, then come back here."
+            else "Open the link we emailed to ${email ?: "your email"}, or send a new one.",
             fontSize = 13.sp,
             color = Mute,
             textAlign = TextAlign.Center
-        )
-        OutlinedTextField(
-            value = code,
-            onValueChange = {
-                val d = it.filter { ch -> ch.isDigit() }.take(6)
-                code = d
-                if (d.length == 6) verify(d)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = {
-                Text(
-                    "000000",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontSize = 28.sp,
-                    letterSpacing = 8.sp,
-                    color = Mute
-                )
-            },
-            textStyle = TextStyle(
-                fontSize = 28.sp,
-                letterSpacing = 8.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            ),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done)
         )
         val e = error
         if (e != null) Text(e, color = Danger, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
         val i = info
         if (i != null && e == null) Text(i, color = Mute, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
         Button(
-            onClick = { verify(code) },
-            enabled = code.length == 6 && !busy,
+            onClick = { check() },
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
             if (busy) {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = androidx.compose.ui.graphics.Color.White)
             } else {
-                Text("Verify", fontWeight = FontWeight.Bold)
+                Text("I have confirmed", fontWeight = FontWeight.Bold)
             }
         }
+        OutlinedButton(
+            onClick = {
+                try {
+                    ctx.startActivity(
+                        android.content.Intent.makeMainSelectorActivity(
+                            android.content.Intent.ACTION_MAIN,
+                            android.content.Intent.CATEGORY_APP_EMAIL
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (ex: android.content.ActivityNotFoundException) {
+                    error = "No email app found. Open your email yourself."
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("Open email app") }
         TextButton(onClick = { send() }, enabled = !busy && cooldown == 0) {
-            Text(if (cooldown > 0) "Send new code in ${cooldown}s" else "Send new code")
+            Text(if (cooldown > 0) "Send again in ${cooldown}s" else "Send the email again")
         }
         TextButton(onClick = { Account.signOut() }) { Text("Use a different account") }
     }

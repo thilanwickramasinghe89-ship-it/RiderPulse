@@ -24,7 +24,7 @@ The free version shows ads from Google AdMob. AdMob may collect your device's ad
 
 You sign in with an email address and a password. The app uses Google Firebase Authentication to store your email and a password hash.
 
-To confirm your email we send a 6-digit code. A Firebase Cloud Function creates the code, emails it to you, and keeps only a salted hash of it together with its expiry time. This temporary record is deleted when you enter the right code, and it expires after 10 minutes.
+To confirm your email, Firebase sends you a verification link. Opening the link marks your email as confirmed.
 
 You can delete your account at any time in **Settings, Delete account**. This removes your sign-in. Parcels and photos stored on your phone are not touched.
 

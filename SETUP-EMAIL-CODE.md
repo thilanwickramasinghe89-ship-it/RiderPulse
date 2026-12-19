@@ -1,3 +1,5 @@
+> **Not used right now.** The app currently confirms email with Firebase's verification link, which needs no card. This guide is for switching to a 6-digit code later (the app screens would need a small change too).
+
 # Switch on the 6-digit email code (one time)
 
 The app asks every new account for a 6-digit code that is emailed to it. Firebase cannot email a numeric code by itself, so a small Cloud Function in `functions/` does it. Do these steps once.

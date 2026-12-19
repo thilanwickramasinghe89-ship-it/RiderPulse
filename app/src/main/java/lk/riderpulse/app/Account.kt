@@ -7,8 +7,7 @@ import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.functions.FirebaseFunctions
-import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.FirebaseTooManyRequestsException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,16 +23,14 @@ data class AccountState(
     val signedIn: Boolean get() = uid != null
 }
 
-// Email and password account. The email is verified with a 6-digit code sent by our Cloud Function.
+// Email and password account. The email is verified with the link Firebase sends.
 object Account {
-    private const val REGION = "asia-south1"
-
     private val _state = MutableStateFlow(AccountState())
     val state: StateFlow<AccountState> = _state
 
     private var started = false
 
-    // Set right after sign up so the verify screen sends the first code by itself
+    // Set right after sign up so the verify screen sends the first email by itself
     @Volatile
     var sendFirstCode: Boolean = false
 
@@ -59,8 +56,6 @@ object Account {
     }
 
     private fun auth(): FirebaseAuth = FirebaseAuth.getInstance()
-
-    private fun functions(): FirebaseFunctions = FirebaseFunctions.getInstance(REGION)
 
     // Every call returns null on success, or a short message to show the person
     private suspend fun guarded(block: suspend () -> Unit): String? = try {
@@ -90,32 +85,15 @@ object Account {
         if (_state.value.configured) auth().signOut()
     }
 
-    // Asks the server to email a new 6-digit code. Returns the masked address that got it.
-    suspend fun sendCode(): Result<String> = try {
-        val res = functions().getHttpsCallable("sendCode").call().await()
-        val data = res.getData() as? Map<*, *>
-        if (data?.get("alreadyVerified") == true) {
-            refresh()
-            Result.success("")
-        } else {
-            Result.success(data?.get("email") as? String ?: "your email")
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Result.failure(Exception(friendly(e)))
+    // Emails the verification link to the signed in account
+    suspend fun sendVerificationEmail(): String? = guarded {
+        auth().currentUser?.sendEmailVerification()?.await()
     }
 
-    suspend fun verifyCode(code: String): String? = guarded {
-        functions().getHttpsCallable("verifyCode").call(mapOf("code" to code)).await()
-        refresh()
-    }
-
-    // Picks up the verified flag the server just set
+    // Picks up the verified flag after the person opened the link in the email
     suspend fun refresh() {
         val u = auth().currentUser ?: return
         u.reload().await()
-        u.getIdToken(true).await()
         publish(auth().currentUser)
     }
 
@@ -130,18 +108,7 @@ object Account {
 
     private fun friendly(e: Exception): String = when (e) {
         is FirebaseNetworkException -> "No internet. Check your connection and try again."
-        is FirebaseFunctionsException -> when (e.code) {
-            FirebaseFunctionsException.Code.UNAVAILABLE,
-            FirebaseFunctionsException.Code.DEADLINE_EXCEEDED ->
-                if (e.message?.contains("expired", ignoreCase = true) == true) e.message.orEmpty()
-                else "Could not reach the server. Check your internet and try again."
-            FirebaseFunctionsException.Code.NOT_FOUND ->
-                "The email service is not switched on yet. Try again later."
-            FirebaseFunctionsException.Code.INTERNAL,
-            FirebaseFunctionsException.Code.UNKNOWN ->
-                e.message?.takeIf { it.length < 120 && it != "INTERNAL" } ?: "Something went wrong. Try again."
-            else -> e.message ?: "Something went wrong. Try again."
-        }
+        is FirebaseTooManyRequestsException -> "Too many emails requested. Wait a few minutes and try again."
         is FirebaseAuthException -> when (e.errorCode) {
             "ERROR_INVALID_EMAIL" -> "That email address does not look right."
             "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND" ->

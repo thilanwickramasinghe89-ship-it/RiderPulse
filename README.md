@@ -10,7 +10,7 @@ Delivery tracker for riders in Sri Lanka. Native Android (Kotlin, Jetpack Compos
 - **Waybills**: three folders (Delivered, Rescheduled, Returned), share one photo, or back up everything as a ZIP.
 - **Fuel**: start and end meter reading each day. 1 L per 40 km, Rs 394 per L (change in the app). 88 km = 2.2 L = Rs 866.80.
 - **Earnings**: this week's deliveries, COD collected, fuel money.
-- **Sign in first**: the app opens on a Sign in / Create account screen. A new account must confirm its email with a 6-digit code.
+- **Sign in first**: the app opens on a Sign in / Create account screen. A new account must confirm its email with the link Firebase emails.
 - **Settings**: account (sign out, delete account), fuel rules, waybill backup, donation card, privacy policy, report a problem.
 - **Ads**: AdMob banner on Today and Earnings only. Test ids are used until you add your own (`AdIds.kt`, `AndroidManifest.xml`).
 
@@ -31,13 +31,14 @@ Without the secrets the APK is still built, signed with a debug key. Fine for te
 
 Never commit the `.p12` file or the passwords. `.gitignore` already blocks `*.p12`.
 
-## Accounts and the 6-digit email code
+## Accounts
 
-The app opens on a Sign in screen. Accounts use Firebase (email and password) and each new email is confirmed with a 6-digit code that a Cloud Function emails.
+The app opens on a Sign in screen. Accounts use Firebase (email and password). A new email is confirmed with the verification link Firebase sends.
 
 1. Create a Firebase project, add the Android app `lk.riderpulse.app`, enable **Authentication, Email/Password**.
 2. Add the repository secret `GOOGLE_SERVICES_JSON` (contents of `google-services.json`). Without it the APK has no sign in and opens straight into the app.
-3. For the email code follow **[SETUP-EMAIL-CODE.md](SETUP-EMAIL-CODE.md)** (Blaze plan, Firestore, a Gmail app password, a service account). The `Deploy email-code functions` workflow then publishes `functions/`.
+
+A 6-digit code instead of the link is prepared in `functions/` but is **not used** (it needs the Blaze plan). See [SETUP-EMAIL-CODE.md](SETUP-EMAIL-CODE.md) if you want it later.
 
 ## Donations
 
