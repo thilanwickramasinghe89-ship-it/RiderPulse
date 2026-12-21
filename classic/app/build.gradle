@@ -1,0 +1,30 @@
+plugins { id "com.android.application" }
+android {
+    namespace "lk.rider.meter"
+    compileSdk 36
+    defaultConfig {
+        applicationId "lk.ridermeter.potha"
+        minSdk 24
+        targetSdk 36
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger() + 100)
+        versionName "2.6"
+    }
+    signingConfigs {
+        // Key and passwords come from environment variables (GitHub Secrets). Nothing secret lives in the repo.
+        release {
+            storeFile file(System.getenv("KEYSTORE_FILE") ?: "rider-release.p12")
+            storeType "pkcs12"
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS") ?: "rider"
+            keyPassword System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
+    implementation "com.google.mlkit:text-recognition:16.0.1"
+    implementation "androidx.core:core:1.13.1"
+    implementation platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")
+}
