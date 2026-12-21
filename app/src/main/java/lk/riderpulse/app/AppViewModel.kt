@@ -4,11 +4,13 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
 
@@ -111,6 +113,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 )
             }
+        }
+    }
+
+    // Time stamp that puts a late photo into the day the parcel was marked
+    private fun stamp(day: String): Long =
+        if (day == Dates.today()) System.currentTimeMillis()
+        else LocalDate.parse(day).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    // A waybill photo added after the parcel was already marked
+    fun attachPhoto(p: Parcel, path: String) {
+        viewModelScope.launch {
+            dao.insertPhoto(
+                WaybillPhoto(
+                    parcelId = p.id,
+                    orderId = p.orderId,
+                    path = path,
+                    status = p.status,
+                    takenAt = stamp(p.statusDate)
+                )
+            )
+        }
+    }
+
+    // Copies the photo taken when the label was scanned into the parcel's status folder
+    private suspend fun copyLabelPhoto(p: Parcel): Boolean {
+        val src = java.io.File(p.labelPhoto)
+        if (p.labelPhoto.isBlank() || !src.exists()) return false
+        val dest = Files.newWaybill(getApplication(), p.status, p.orderId)
+        withContext(Dispatchers.IO) { src.copyTo(dest, overwrite = true) }
+        dao.insertPhoto(
+            WaybillPhoto(
+                parcelId = p.id,
+                orderId = p.orderId,
+                path = dest.absolutePath,
+                status = p.status,
+                takenAt = stamp(p.statusDate)
+            )
+        )
+        return true
+    }
+
+    fun useLabelPhoto(p: Parcel) {
+        viewModelScope.launch { copyLabelPhoto(p) }
+    }
+
+    // Returns how many parcels got a photo
+    fun useLabelPhotos(list: List<Parcel>, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            var n = 0
+            for (p in list) if (copyLabelPhoto(p)) n++
+            onDone(n)
         }
     }
 

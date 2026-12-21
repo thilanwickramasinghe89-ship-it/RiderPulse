@@ -90,6 +90,15 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
 
     val mine = photos.filter { it.parcelId == p.id }
 
+    var attachPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val attachCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val path = attachPath
+        if (path != null) {
+            if (ok) vm.attachPhoto(p, path) else File(path).delete()
+        }
+        attachPath = null
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -176,6 +185,29 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Danger)
             ) { Text("Returned") }
+        }
+        if (p.status != Status.PENDING && mine.none { it.status == p.status }) {
+            SectionTitle("No " + Status.label(p.status) + " waybill photo yet")
+            if (p.labelPhoto.isNotBlank() && File(p.labelPhoto).exists()) {
+                OutlinedButton(
+                    onClick = { vm.useLabelPhoto(p) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Use the scan photo as waybill photo") }
+            }
+            OutlinedButton(
+                onClick = {
+                    val f = Files.newWaybill(ctx, p.status, p.orderId)
+                    attachPath = f.absolutePath
+                    attachCamera.launch(Files.uri(ctx, f))
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Take a waybill photo now") }
         }
         if (p.labelPhoto.isNotBlank() && File(p.labelPhoto).exists()) {
             SectionTitle("Label photo (scan proof)")

@@ -149,6 +149,38 @@ fun WaybillsScreen(vm: AppViewModel) {
                 }
             }
         }
+        // Parcels marked this day with no waybill photo (for example "Without photo" was chosen)
+        val allParcels by vm.parcels.collectAsState()
+        val missing = allParcels.filter { p ->
+            p.status == tab && p.statusDate == day && photos.none { ph -> ph.parcelId == p.id && ph.status == tab }
+        }
+        if (missing.isNotEmpty()) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        missing.size.toString() + " " + Status.label(tab) + " parcel(s) have no waybill photo on this day.",
+                        fontSize = 13.sp
+                    )
+                    Text(missing.joinToString(", ") { it.orderId }, fontSize = 11.sp, color = Mute)
+                    OutlinedButton(
+                        onClick = {
+                            vm.useLabelPhotos(missing) { n ->
+                                message = "Added " + n + " photo(s) from the scan. " + (missing.size - n) +
+                                    " had no scan photo. Open those in History and take a photo."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Use scan photos for them") }
+                }
+            }
+        }
         val msg = message
         if (msg != null) Text(msg, color = Mute, fontSize = 12.sp)
         Button(
