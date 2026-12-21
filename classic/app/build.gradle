@@ -7,7 +7,7 @@ android {
         minSdk 24
         targetSdk 36
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger() + 100)
-        versionName "2.6"
+        versionName "2.7"
     }
     signingConfigs {
         // Key and passwords come from environment variables (GitHub Secrets). Nothing secret lives in the repo.

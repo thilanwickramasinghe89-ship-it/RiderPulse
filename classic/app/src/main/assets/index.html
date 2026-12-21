@@ -1,4 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style><style>nav{grid-template-columns:repeat(7,1fr)}nav button{font-size:10.5px}nav svg{width:20px;height:20px}
+.gchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.gchips button{padding:7px 12px;font-size:13px;background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:999px}.gchips button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+#gGrid{grid-template-columns:repeat(3,1fr)}#gGrid figure{position:relative}#gGrid img,#gGrid .gph{width:100%;height:110px;object-fit:cover;border-radius:8px;background:var(--soft);display:block}#gGrid .gph{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute);text-align:center;padding:4px}
+#gGrid .gb{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;font-size:11px;padding:1px 5px}
+#vStory{font-size:12px;color:var(--mute);margin:0}.vnav{display:grid;grid-template-columns:1fr 1fr;gap:10px}</style>
+</head><body>
 <title>RiderPulse</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -139,6 +144,15 @@ nav button{font-size:11px}
  <section class="card"><details><summary data-t="totalsT"></summary><div class="tw"><table class="pst"><thead><tr><th></th><th>⏳</th><th>✓</th><th>↻</th><th>↩</th><th>Rs.</th></tr></thead><tbody id="pstat"></tbody></table></div></details></section>
 </div>
 
+<div class="view" id="v-photos"><section class="card"><h2 data-t="photosTab"></h2>
+<input id="gq" type="search" maxlength="40" aria-label="Search">
+<div class="pair"><div><label for="gFrom" data-t="fFrom"></label><input id="gFrom" type="date"></div><div><label for="gTo" data-t="fTo"></label><input id="gTo" type="date"></div></div>
+<div class="gchips" id="gRange"><button type="button" data-r="0" data-t="today"></button><button type="button" data-r="7" data-t="g7"></button><button type="button" data-r="30" data-t="g30"></button><button type="button" data-r="-1" data-t="gAll"></button></div>
+<div class="gchips" id="gSt"><button type="button" data-s="" data-t="gAll"></button><button type="button" data-s="delivered">✓</button><button type="button" data-s="rescheduled">↻</button><button type="button" data-s="returned">↩</button><button type="button" data-s="pending">⏳</button></div>
+<p id="gCount" class="mute"></p><div class="pgrid" id="gGrid"></div>
+<button class="ghost" id="gMore" hidden data-t="gMore"></button>
+<div class="pair"><button class="ghost" id="gZip" data-t="gZip"></button><button class="ghost" id="gWa" data-t="gWa"></button></div>
+<p id="gmsg" class="mute" aria-live="polite"></p></section></div>
 <div class="view" id="v-history"><section class="card"><h2 data-t="registerT"></h2><p class="mute"><span data-t="month1"></span> <span id="regRange"></span></p><p id="empty" class="mute" data-t="noTrips"></p><p id="hmsg" class="mute bad"></p>
  <button class="ghost" id="hLockBtn"></button>
  <div id="hPinBox" hidden><label for="hpin" data-t="pin"></label><input id="hpin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••"><button id="hGo" data-t="unlock" style="margin-top:10px"></button></div>
@@ -198,8 +212,8 @@ nav button{font-size:11px}
 </div>
 <footer>© 2026 KiloPotha Labs</footer>
 </main>
-<nav id="nav"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span data-t="home"></span></button><button data-tab="parcels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/></svg><span data-t="parcels"></span></button><button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span data-t="history"></span></button><button data-tab="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 11h18M7 15h3"/></svg><span data-t="expenses"></span></button><button data-tab="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/></svg><span data-t="reportsTab"></span></button><button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg><span data-t="settings"></span></button></nav>
-<div id="viewer" hidden><div class="vbox"><img id="vImg" alt=""><p id="vInfo"></p><div class="pair"><button class="ghost" id="vCall">📞</button><button id="vClose" data-t="close"></button></div></div></div>
+<nav id="nav"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span data-t="home"></span></button><button data-tab="parcels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/></svg><span data-t="parcels"></span></button><button data-tab="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-2h6l2 2h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg><span data-t="photosTab"></span></button><button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span data-t="history"></span></button><button data-tab="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 11h18M7 15h3"/></svg><span data-t="expenses"></span></button><button data-tab="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/></svg><span data-t="reportsTab"></span></button><button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg><span data-t="settings"></span></button></nav>
+<div id="viewer" hidden><div class="vbox"><img id="vImg" alt=""><p id="vInfo"></p><p id="vStory"></p><div class="vnav" id="vNavBox"><button class="ghost" id="vPrev">‹</button><button class="ghost" id="vNext">›</button></div><div class="pair"><button class="ghost" id="vShare" data-t="vShare"></button><button class="ghost" id="vCall">📞</button></div><button id="vClose" data-t="close"></button></div></div>
 <script>
 const L={
 si:{home:'මුල් පිටුව',history:'ඉතිහාසය',files:'ගොනු',settings:'සැකසුම්',name:'ඔබේ නම',phone:'දුරකථන අංකය',pin:'PIN අංකය (ඉලක්කම් 4)',newPin:'අලුත් PIN (වෙනස් කරන්නේ නම් පමණක්)',makePin:'PIN එකක් හදන්න (ඉලක්කම් 4)',register:'ලියාපදිංචි වන්න',login:'ඇතුල් වන්න',regHelp:'නම, දුරකථන අංකය සහ PIN එකක් දෙන්න.',loginHelp:'දුරකථන අංකය සහ PIN එක දෙන්න.',forgot:'PIN එක අමතකද?',noOtp:'මෙය මේ ගිණුම සඳහා තිර අගුලක් පමණි. SMS OTP තවම නැත.',eName:'නම ලියන්න.',ePhone:'නිවැරදි දුරකථන අංකයක් ලියන්න (07XXXXXXXX).',ePin:'PIN එක ඉලක්කම් 4ක් විය යුතුයි.',eMatch:'දුරකථන අංකය හෝ PIN එක වැරදියි.',eForgot:'ලියාපදිංචි දුරකථන අංකය ලියා නැවත ඔබන්න.',loading:'දත්ත පූරණය වේ. මොහොතකින් නැවත ඔබන්න.',hello:'ආයුබෝවන්',today:'අද',week:'මේ සතිය',month:'මේ මාසය',pickups:'pickup',newPickup:'අලුත් pickup එකක්',date:'දිනය',startKm:'ආරම්භක km',endKm:'අවසාන km',startPhoto:'📷 ආරම්භක ඡායාරූපය',endPhoto:'📷 අවසාන ඡායාරූපය',savePickup:'Pickup එක සුරකින්න',eEnd:'අවසාන අංකය ආරම්භක අංකයට වඩා වැඩි විය යුතුයි.',saved:'සුරැකුණා.',eSave:'සුරැකීමට නොහැකි වුණා. නැවත උත්සාහ කරන්න.',reading:'මීටරය කියවමින්…',readOk:'කියෙව්වා. මීටරය සමඟ අංකය බලන්න.',readBad:'ඡායාරූපය කියවීමට නොහැකියි. අංකය අතින් ලියන්න.',noTrips:'තවම pickup නැත.',del:'මකන්න',sure:'ඔව්, මකන්න',reports:'Excel වාර්තා',weekly:'සතිපතා (සඳුදා–ඉරිදා)',monthly:'මාසිකව',noReports:'Pickup එකක් සුරැකූ පසු වාර්තාව මෙහි පෙනේ.',excel:'Excel සුරකින්න',open:'විවෘත කරන්න',share:'යවන්න',savedAt:'සුරැකුණා',autoSaved:'ස්වයංක්‍රීයව සුරැකුණා',eOpen:'විවෘත කළ නොහැකියි. මුලින් Excel සුරකින්න. Excel app එකක් ද අවශ්‍යයි.',noteApp:'අවසන් වූ සති සහ මාසවල වාර්තා app එක විවෘත කරන විට Download/RiderPulse වෙත ස්වයංක්‍රීයව සුරැකේ.',noteWeb:'අවශ්‍ය සතිය හෝ මාසය තෝරා Excel සුරකින්න.',profile:'පැතිකඩ',save:'සුරකින්න',petrol:'පෙට්‍රල් මිල',newPrice:'අලුත් ලීටර් මිල (Rs.)',fromDate:'මිල ආරම්භ වූ දිනය',addPrice:'මිල එකතු කරන්න',ePrice:'මිල සහ දිනය දෙන්න.',since:'සිට',kpl:'ලීටර් 1කට km',priceNote:'සෑම pickup එකක්ම එදින තිබූ මිලට ගණන් හැදේ.',look:'පෙනුම',theme:'තේමාව',auto:'ස්වයංක්‍රීය',light:'ලා',dark:'අඳුරු',signOut:'පිටවන්න',local:'දත්ත මේ දුරකථනයේ පමණක් සුරැකේ.',cloud:'දත්ත ඔබේ ගිණුමට සුරැකේ.',total:'එකතුව',rider:'Rider',report:'වාර්තාව',sh1:'Pickups',sh2:'දිනපතා',cStart:'ආරම්භක km',cEnd:'අවසාන km',cL:'පෙට්‍රල් L',cPrice:'ලීටර් මිල (Rs.)',cMoney:'මුදල (Rs.)',cCount:'Pickup ගණන'},
@@ -242,6 +256,9 @@ Object.assign(L.en,{before:'Before',search:'🔍 Search: COD / name / number / a
 Object.assign(L.si,{memo:'සටහන / ලකුණ (උදා: Sampath bank, Pre school)'});
 Object.assign(L.ta,{memo:'குறிப்பு / அடையாளம்'});
 Object.assign(L.en,{memo:'Note / landmark (e.g. near the bank)'});
+Object.assign(L.si,{viewPh:'📷',photosTab:'ඡායාරූප',g7:'දින 7',g30:'දින 30',gAll:'සියල්ල',gMore:'තව පෙන්වන්න',gZip:'ZIP ලෙස සුරකින්න',gWa:'WhatsApp යවන්න',vShare:'යවන්න',gNone:'ගැළපෙන ඡායාරූප නැත.',gFile:'ගොනුව නැත',gTotal:'ඡායාරූප',gCap:'උපරිම 30 ක් එවයි',gSearch:'COD / නම / අංකය සොයන්න',storyT:'ඉතිහාසය'});
+Object.assign(L.ta,{viewPh:'📷',photosTab:'புகைப்படம்',g7:'7 நாட்கள்',g30:'30 நாட்கள்',gAll:'அனைத்தும்',gMore:'மேலும் காட்டு',gZip:'ZIP ஆக சேமி',gWa:'WhatsApp அனுப்பு',vShare:'அனுப்பு',gNone:'பொருந்தும் புகைப்படம் இல்லை.',gFile:'கோப்பு இல்லை',gTotal:'புகைப்படம்',gCap:'அதிகபட்சம் 30',gSearch:'COD / பெயர் / எண் தேடு',storyT:'வரலாறு'});
+Object.assign(L.en,{viewPh:'📷',photosTab:'Photos',g7:'7 days',g30:'30 days',gAll:'All',gMore:'Show more',gZip:'Save as ZIP',gWa:'Send on WhatsApp',vShare:'Share',gNone:'No photos match.',gFile:'File missing',gTotal:'photos',gCap:'max 30 are sent',gSearch:'Search COD / name / number',storyT:'History'});
 const $=id=>document.getElementById(id);
 const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?n:NaN};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -361,7 +378,7 @@ function apply(){
  for(const id of['amsg','msg','smsg','pmsg','rmsg','hmsg','xmsg','bmsg','kmsg','mmsg','pcmsg','shmsg','hmsg'])if($(id).dataset.k)$(id).textContent=t($(id).dataset.k);
  $('lang').value=cfg.lang;$('theme').value=cfg.theme||'';
  const inside=isInside();document.body.classList.toggle('authing',!inside);if(!inside)mUnlocked=false;$('auth').hidden=inside;$('nav').hidden=!inside;
- for(const k of['home','parcels','history','expenses','files','settings'])$('v-'+k).hidden=!inside||k!==tab;
+ for(const k of['home','parcels','photos','history','expenses','files','settings'])$('v-'+k).hidden=!inside||k!==tab;
  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  $('hello').textContent=inside?t('hello')+', '+cfg.name:'';
  if(!inside){authView();if(!$('name').value&&cfg.name)$('name').value=cfg.name;if(!$('phone').value&&cfg.phone)$('phone').value=cfg.phone;if(!$('remail').value&&cfg.email)$('remail').value=cfg.email}
@@ -383,7 +400,7 @@ function calc(){const a=num($('start').value),b=num($('end').value);if(!(a>=0&&b
 function preview(){const c=calc();$('result').textContent=c?(c.err?t('eEnd'):`${km1(c.km)} km  •  ${c.l.toFixed(2)} L  •  ${rs(c.rs)}`):'';$('save').disabled=!c||!!c.err||busy>0||!$('date').value;
  const last=lastEnd(),s=num($('start').value);$('useLast').hidden=!last||!!editing;$('useLast').textContent=t('useLast')+' ('+last+')';$('gap').textContent=!editing&&last&&s<last?t('gap'):'';
  $('save').textContent=t(editing?'update':'savePickup');$('cancelEdit').hidden=!editing}
-function render(){autoSave();renderReports();renderParcels();updateShare();renderFuel();
+function render(){if(tab==='photos')renderGallery(false);autoSave();renderReports();renderParcels();updateShare();renderFuel();
  const now=new Date(),today=iso(now),w=weekPeriod(today),m=monthPeriod(today.slice(0,7));
  const show=(p,per)=>{const s=totals(per);$(p+'Rs').textContent=rs(s.pay);$(p+'Km').textContent=`${km1(s.km)} km • ${s.l.toFixed(2)} L • ${s.n} ${t('pickups')}`+(s.out?` • ${t('net')} ${rs(s.net)}`:'');return s};
  const d=show('d',{from:today,to:today});show('w',w);show('m',m);{const s=pStats({from:today,to:today});$('dPc').textContent=parcels.length?`📦 ${t('delivered')}: ${s.delivered}${s.val?' ('+rs(s.val)+')':''} • ${t('resched')}: ${s.rescheduled} • ${t('returned')}: ${s.returned}${parcels.some(x=>x.status==='pending')?' • '+t('pending')+': '+parcels.filter(x=>x.status==='pending').length:''}`:''}
@@ -506,10 +523,45 @@ window.onOcr=(txt,err)=>{if(err||!txt)return say('pcmsg','ocrFail',1);const o=pa
  if(o.addr&&!$('paddr').value){$('paddr').value=o.addr;got.push(t('addr'))}
  if(o.name&&!$('pname').value){$('pname').value=o.name;got.push(t('rName'))}
  codChanged();if(got.length){const e=$('pcmsg');e.dataset.k='';e.textContent=t('ocrOk')+' '+got.join(', ');e.classList.remove('bad')}else say('pcmsg','ocrFail',1)};
+
+/* Photos tab: find any waybill photo later by COD / name / date / status */
+const G={st:'',shown:60,list:[],vi:-1,vl:null};
+const dayAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+function gFilter(){const q=$('gq').value.trim().toLowerCase(),a=$('gFrom').value,b=$('gTo').value;
+ return parcels.filter(x=>x.img&&(!G.st||x.status===G.st)&&(!a||x.date>=a)&&(!b||x.date<=b)&&(!q||[x.cod,x.name,x.phone,x.phone2,x.addr,x.memo].join(' ').toLowerCase().includes(q))).sort((p,r)=>r.date.localeCompare(p.date)||(r.at||0)-(p.at||0))}
+const thumbOf=x=>native.readThumb?native.readThumb(x.img,260):native.readPhoto(x.img);
+let gObs=null;
+function renderGallery(reset){if(!native||!native.readPhoto)return;if(reset)G.shown=60;
+ if(!$('gFrom').value){$('gFrom').value=dayAgo(30);$('gTo').value=iso(new Date())}
+ $('gq').placeholder=t('gSearch');
+ document.querySelectorAll('#gSt button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===G.st)));
+ const all=gFilter();G.list=all;const grid=$('gGrid');grid.textContent='';
+ $('gCount').textContent=all.length+' '+t('gTotal')+(all.length?'':' — '+t('gNone'));
+ if(gObs)gObs.disconnect();
+ gObs=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;gObs.unobserve(e.target);const x=e.target._x,raw=thumbOf(x);if(raw){const im=document.createElement('img');im.src='data:image/jpeg;base64,'+raw;im.alt=x.cod;e.target.replaceChildren(im)}else e.target.textContent=t('gFile')}},{rootMargin:'300px'});
+ all.slice(0,G.shown).forEach((x,i)=>{const f=document.createElement('figure'),ph=document.createElement('div'),c=document.createElement('figcaption'),bd=document.createElement('span');
+  ph.className='gph';ph._x=x;ph.textContent='…';bd.className='gb';bd.textContent=PI[x.status];c.textContent=x.cod+' • '+x.date.slice(5);
+  f.onclick=()=>openViewer(all,i);f.append(ph,bd,c);grid.append(f);gObs.observe(ph)});
+ $('gMore').hidden=all.length<=G.shown;
+ const any=all.length>0;$('gZip').hidden=$('gWa').hidden=!any}
+['gq','gFrom','gTo'].forEach(i=>$(i).addEventListener('input',()=>renderGallery(true)));
+document.querySelectorAll('#gSt button').forEach(b=>b.onclick=()=>{G.st=b.dataset.s;renderGallery(true)});
+document.querySelectorAll('#gRange button').forEach(b=>b.onclick=()=>{const n=+b.dataset.r;$('gTo').value=iso(new Date());$('gFrom').value=n<0?'2000-01-01':dayAgo(n);renderGallery(true)});
+$('gMore').onclick=()=>{G.shown+=60;renderGallery(false)};
+function openViewer(list,i){G.vl=list;G.vi=i;const x=list[i],raw=native.readPhoto(x.img);if(!raw){say('gmsg','gFile',1);return}
+ showPhoto('data:image/jpeg;base64,'+raw,x);const story=(x.log&&x.log.length?x.log.join(' → ')+' → ':'')+PI[x.status]+' '+pLab(x.status)+' '+x.date;$('vStory').textContent=story;
+ $('vNavBox').hidden=list.length<2;$('vPrev').disabled=i<=0;$('vNext').disabled=i>=list.length-1;$('vShare').hidden=!native.shareImages;G.cur=x;G.raw=raw}
+$('vPrev').onclick=()=>{if(G.vi>0)openViewer(G.vl,G.vi-1)};$('vNext').onclick=()=>{if(G.vl&&G.vi<G.vl.length-1)openViewer(G.vl,G.vi+1)};
+$('vShare').onclick=()=>{if(G.cur&&G.raw)native.shareImages(JSON.stringify([{name:(G.cur.cod.replace(/[^A-Za-z0-9]/g,'')||'photo')+'.jpg',b64:G.raw}]),'')};
+$('gWa').onclick=()=>{const m=$('gmsg');m.classList.remove('bad');try{const items=[];for(const x of G.list.slice(0,30)){const raw=native.readPhoto(x.img);if(raw)items.push({name:(x.cod.replace(/[^A-Za-z0-9]/g,'')||'photo')+'.jpg',b64:raw})}
+ if(!items.length){say('gmsg','gFile',1);return}m.dataset.k='';m.textContent=items.length+' • '+(G.list.length>30?t('gCap'):'');native.shareImages(JSON.stringify(items),'')}catch(e){say('gmsg','shareFail',1)}};
+$('gZip').onclick=async()=>{const m=$('gmsg');m.classList.remove('bad');m.dataset.k='';m.textContent=t('reading');await new Promise(r=>setTimeout(r,30));
+ try{const files=[],seen=new Set();for(const x of G.list.slice(0,150)){const raw=native.readPhoto(x.img);if(!raw)continue;let n=FOLDER[x.status]+'/'+x.date+'_'+(x.cod.replace(/[^A-Za-z0-9]/g,'')||'photo');while(seen.has(n))n+='_';seen.add(n);files.push([n+'.jpg',Uint8Array.from(atob(raw),c=>c.charCodeAt(0))])}
+  if(!files.length){say('gmsg','gFile',1);return}const name='RiderPulse_Photos_'+$('gFrom').value+'_'+$('gTo').value+'.zip',w=await saveFile(name,zip(files));m.textContent=t('saved')+' '+w;if(native.share)native.share(name)}catch(e){say('gmsg','eSave',1)}};
 /* photo groups per day and a viewer */
 let photoSig='';
-function showPhoto(src,x){$('vImg').src=src;$('vInfo').textContent=`${PI[x.status]} ${pLab(x.status)} • ${x.cod}${x.name?' • '+x.name:''} • ${x.date}`+(x.status==='delivered'&&x.value?' • '+rs(x.value):'');$('vCall').hidden=!x.phone;$('vCall').onclick=()=>dial(x.phone);$('viewer').hidden=false}
-$('vClose').onclick=()=>{$('viewer').hidden=true;$('vImg').removeAttribute('src')};
+function showPhoto(src,x){if(!G.vl){$('vStory').textContent='';$('vNavBox').hidden=true;$('vShare').hidden=true}$('vImg').src=src;$('vInfo').textContent=`${PI[x.status]} ${pLab(x.status)} • ${x.cod}${x.name?' • '+x.name:''} • ${x.date}`+(x.status==='delivered'&&x.value?' • '+rs(x.value):'');$('vCall').hidden=!x.phone;$('vCall').onclick=()=>dial(x.phone);$('viewer').hidden=false}
+$('vClose').onclick=()=>{G.vl=null;$('viewer').hidden=true;$('vImg').removeAttribute('src')};
 function renderPhotos(){const box=$('photoGroups'),on=!!(native&&native.readPhoto);$('photosBox').hidden=!on;if(!on)return;const d=$('sdate').value,all=parcels.filter(x=>x.date===d&&x.img),sig=d+all.map(x=>x.id+x.status+x.img).join();if(sig===photoSig)return;photoSig=sig;
  const open=new Set([...box.querySelectorAll('details[open]')].map(x=>x.dataset.s));box.textContent='';
  for(const s of PST){const l=all.filter(x=>x.status===s);if(!l.length)continue;const det=document.createElement('details'),sm=document.createElement('summary'),grid=document.createElement('div');det.dataset.s=s;sm.textContent=`${PI[s]} ${pLab(s)} (${l.length})`;grid.className='pgrid';det.append(sm,grid);const pr=document.createElement('p');pr.className='mute';pr.textContent='📁 Pictures/RiderPulse/'+d+'/'+FOLDER[s]+' ';if(native.openFolder){const ob=document.createElement('button');ob.className='ghost';ob.textContent=t('openFolder');ob.onclick=()=>{if(!native.openFolder(d+'/'+FOLDER[s]))say('shmsg','folderFail',1)};pr.append(ob)}det.insertBefore(pr,grid);
@@ -562,7 +614,7 @@ function renderPending(){const l=parcels.filter(x=>x.status==='pending'||x.statu
  for(const x of l){const li=document.createElement('li'),s=document.createElement('span'),r=document.createElement('span');li.className='pend';s.textContent=`${x.status==='rescheduled'?'↻ ':''}${x.cod}${x.name?' • '+x.name:''}${x.value?' • '+rs(x.value).replace('Rs. ','Rs.'):''} • ${x.date.slice(5)}`;if(x.addr||x.memo){const sm=document.createElement('small');sm.className='dsub';sm.textContent=[x.addr,x.memo?'📝 '+x.memo:''].filter(Boolean).join(' • ');s.append(sm)}r.className='acts';
   if(x.phone)r.append(callBtn(x.phone));if(x.phone2)r.append(callBtn(x.phone2));
   for(const[st,ic]of[['delivered','✓'],['rescheduled','↻'],['returned','↩']]){if(st===x.status)continue;const b=document.createElement('button');b.textContent=ic;b.className='q q-'+st;b.setAttribute('aria-label',pLab(st));b.onclick=()=>quickSet(x,st);r.append(b)}
-  r.append(action('edit',()=>loadParcel(x,true)));li.append(s,r);ul.append(li)}}
+  if(x.img&&native&&native.readPhoto)r.append(action('viewPh',()=>openViewer([x],0)));r.append(action('edit',()=>loadParcel(x,true)));li.append(s,r);ul.append(li)}}
 function shiftDay(n){const d=day($('sdate').value||iso(new Date()));d.setDate(d.getDate()+n);$('sdate').value=iso(d);updateShare()}
 $('dPrev').onclick=()=>shiftDay(-1);$('dNext').onclick=()=>shiftDay(1);$('dToday').onclick=()=>{$('sdate').value=iso(new Date());updateShare()};
 function startEditTrip(x){editing=x.id;$('date').value=x.date;$('start').value=x.a;$('end').value=x.b;mUnlocked=false;hAsk=false;tab='home';say('msg');apply();$('start').scrollIntoView({block:'center'})}
@@ -610,7 +662,7 @@ function workbook(sheets){const ns='http://schemas.openxmlformats.org',od=ns+'/o
 
 
 /* ---- reports: one document model, written out as Excel, Word or PDF ---- */
-const BRAND='KiloPotha Labs',SUPPORT_EMAIL='cocacola.call2008@gmail.com',VERSION='2.6';
+const BRAND='KiloPotha Labs',SUPPORT_EMAIL='cocacola.call2008@gmail.com',VERSION='2.7';
 const day=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const monthName=ym=>(MONTHS[cfg.lang]||MONTHS.si)[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
 function weekPeriod(date){const a=day(date);a.setDate(a.getDate()-((a.getDay()+6)%7));const b=new Date(a);b.setDate(a.getDate()+6);return{kind:'w',key:iso(a),from:iso(a),to:iso(b),label:iso(a)+' – '+iso(b),base:`RiderPulse_Week_${iso(a)}`}}

@@ -173,17 +173,34 @@ public class RiderFiles {
         }
     }
 
+    /** Small preview of a saved photo (for the Photos grid). max = longest side in pixels. */
+    @JavascriptInterface
+    public synchronized String readThumb(String name, int max) {
+        if (!okPhoto(name)) return "";
+        File f = new File(photoDir(), name);
+        if (!f.exists()) return "";
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            int s = 1;
+            while (o.outWidth / (s * 2) >= max && o.outHeight / (s * 2) >= max) s *= 2;
+            BitmapFactory.Options p = new BitmapFactory.Options();
+            p.inSampleSize = s;
+            Bitmap b = BitmapFactory.decodeFile(f.getPath(), p);
+            if (b == null) return "";
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, 70, bo);
+            b.recycle();
+            return Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public synchronized void deletePhoto(String name) {
         if (okPhoto(name)) new File(photoDir(), name).delete();
-    }
-
-    /** Photos older than 45 days are removed to save space. */
-    void prunePhotos() {
-        long limit = System.currentTimeMillis() - 45L * 24 * 3600 * 1000;
-        File[] files = photoDir().listFiles();
-        if (files == null) return;
-        for (File x : files) if (x.lastModified() < limit) x.delete();
     }
 
     private boolean launchShare(Intent send) {
@@ -262,7 +279,6 @@ public class RiderFiles {
 
     void attach(WebView view) {
         this.web = view;
-        new Thread(this::prunePhotos).start();
     }
 
     private void sendScan(String value, boolean error) {
