@@ -90,6 +90,10 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
 
     val mine = photos.filter { it.parcelId == p.id }
 
+    // The newest photo of this waybill (an earlier status photo, or the scan photo), so it need not be taken again
+    val earlier: String? = mine.maxByOrNull { it.takenAt }?.path?.takeIf { File(it).exists() }
+        ?: p.labelPhoto.takeIf { it.isNotBlank() && File(it).exists() }
+
     var attachPath by rememberSaveable { mutableStateOf<String?>(null) }
     val attachCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val path = attachPath
@@ -244,18 +248,29 @@ fun ParcelScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { ask = null },
             title = { Text("Mark as " + Status.label(asking)) },
-            text = { Text("Take a photo of the waybill. It is saved in the " + Status.label(asking) + " folder.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val file = Files.newWaybill(ctx, asking, p.orderId)
-                    pendingStatus = asking
-                    pendingPath = file.absolutePath
-                    ask = null
-                    camera.launch(Files.uri(ctx, file))
-                }) { Text("Take photo") }
+            text = {
+                Text(
+                    if (earlier != null) "This waybill already has a photo. Use it again, or take a new one. It is saved in the " +
+                        Status.label(asking) + " folder."
+                    else "Take a photo of the waybill. It is saved in the " + Status.label(asking) + " folder."
+                )
             },
-            dismissButton = {
-                Row {
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (earlier != null) {
+                        TextButton(onClick = {
+                            vm.markWithPhotoFrom(p, asking, note, earlier)
+                            ask = null
+                            onBack()
+                        }) { Text("Use the earlier photo") }
+                    }
+                    TextButton(onClick = {
+                        val file = Files.newWaybill(ctx, asking, p.orderId)
+                        pendingStatus = asking
+                        pendingPath = file.absolutePath
+                        ask = null
+                        camera.launch(Files.uri(ctx, file))
+                    }) { Text("Take a new photo") }
                     TextButton(onClick = {
                         vm.mark(p, asking, note, null)
                         ask = null

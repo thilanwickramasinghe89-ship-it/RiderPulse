@@ -121,6 +121,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (day == Dates.today()) System.currentTimeMillis()
         else LocalDate.parse(day).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
 
+    // Marks the parcel and puts a copy of an earlier photo of the same waybill into the new status folder
+    fun markWithPhotoFrom(p: Parcel, status: String, note: String, source: String) {
+        viewModelScope.launch {
+            val src = java.io.File(source)
+            if (!src.exists()) {
+                mark(p, status, note, null)
+                return@launch
+            }
+            val dest = Files.newWaybill(getApplication(), status, p.orderId)
+            withContext(Dispatchers.IO) { src.copyTo(dest, overwrite = true) }
+            mark(p, status, note, dest.absolutePath)
+        }
+    }
+
     // A waybill photo added after the parcel was already marked
     fun attachPhoto(p: Parcel, path: String) {
         viewModelScope.launch {
